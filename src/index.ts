@@ -1215,6 +1215,7 @@ const AUDIO_EDITOR_HTML = `<!doctype html>
 
         wavesurfer.on('pause', () => {
           updatePlayState(false);
+          resetPreviewGain();
         });
 
         wavesurfer.on('audioprocess', () => {
@@ -1231,6 +1232,7 @@ const AUDIO_EDITOR_HTML = `<!doctype html>
         wavesurfer.on('finish', () => {
           updateTimeline();
           updatePlayState(false);
+          resetPreviewGain();
         });
 
         wavesurfer.on('region-created', (createdRegion) => {
@@ -1261,6 +1263,58 @@ const AUDIO_EDITOR_HTML = `<!doctype html>
         playButton.setAttribute('title', playing ? 'Pause (Space)' : 'Play (Space)');
       };
 
+      const getPreviewGain = () => {
+        if (!wavesurfer || !wavesurfer.backend || !wavesurfer.backend.gainNode || !wavesurfer.backend.ac) {
+          return null;
+        }
+        return {
+          gain: wavesurfer.backend.gainNode.gain,
+          context: wavesurfer.backend.ac
+        };
+      };
+
+      const resetPreviewGain = () => {
+        const backend = getPreviewGain();
+        if (!backend) return;
+        const baseVolume = Number(volumeInput.value || 1);
+        const now = backend.context.currentTime;
+        backend.gain.cancelScheduledValues(now);
+        backend.gain.setValueAtTime(baseVolume, now);
+      };
+
+      const applyPreviewFade = (playStart, playEnd, startFromRegionStart) => {
+        const backend = getPreviewGain();
+        if (!backend) return;
+
+        const baseVolume = Number(volumeInput.value || 1);
+        const now = backend.context.currentTime;
+        const segmentDuration = Math.max(0, playEnd - playStart);
+        if (!segmentDuration) {
+          resetPreviewGain();
+          return;
+        }
+
+        const fadeInValue = Math.max(0, Number(fadeInInput.value || 0));
+        const fadeOutValue = Math.max(0, Number(fadeOutInput.value || 0));
+        const fadeIn = startFromRegionStart ? fadeInValue : 0;
+        const fadeInDuration = Math.min(fadeIn, segmentDuration);
+        const fadeOutDuration = Math.min(fadeOutValue, segmentDuration);
+
+        backend.gain.cancelScheduledValues(now);
+        if (fadeInDuration > 0) {
+          backend.gain.setValueAtTime(0, now);
+          backend.gain.linearRampToValueAtTime(baseVolume, now + fadeInDuration);
+        } else {
+          backend.gain.setValueAtTime(baseVolume, now);
+        }
+
+        if (fadeOutDuration > 0) {
+          const fadeOutStart = Math.max(0, segmentDuration - fadeOutDuration);
+          backend.gain.setValueAtTime(baseVolume, now + fadeOutStart);
+          backend.gain.linearRampToValueAtTime(0, now + segmentDuration);
+        }
+      };
+
       const playTrimmed = () => {
         if (!wavesurfer || !region) {
           return;
@@ -1272,9 +1326,11 @@ const AUDIO_EDITOR_HTML = `<!doctype html>
         const currentTime = wavesurfer.getCurrentTime();
         // 現在の位置がリージョン内にある場合は、その位置から再生を再開
         if (currentTime >= region.start && currentTime < region.end) {
+          applyPreviewFade(currentTime, region.end, false);
           wavesurfer.play(currentTime, region.end);
         } else {
           // リージョン外の場合は開始位置から再生
+          applyPreviewFade(region.start, region.end, true);
           wavesurfer.play(region.start, region.end);
         }
       };
@@ -1286,6 +1342,7 @@ const AUDIO_EDITOR_HTML = `<!doctype html>
             seekToTime(region.start);
           }
           updateTimeline();
+          resetPreviewGain();
         }
       };
 
