@@ -1,4 +1,4 @@
-import { useRef, type ChangeEvent, type DragEvent, type FormEvent } from 'react';
+import { useRef, type ChangeEvent, type DragEvent, type FormEvent, type MouseEvent as ReactMouseEvent } from 'react';
 import { useEditorRuntime } from '../lib/editor-runtime-context';
 
 export function RightPanel() {
@@ -6,7 +6,27 @@ export function RightPanel() {
     ingestAudioFiles,
     ingestImageFiles,
     hasDraggedFiles,
+    handleImageLibraryClick,
+    handleImageLibraryDragStart,
+    handleImageLibraryDragEnd,
     resetRegion,
+    handleTrimInputChange,
+    handleFadeInInputChange,
+    handleFadeOutInputChange,
+    handleFadeInRangeInput,
+    handleFadeOutRangeInput,
+    handleFadeChangeCommit,
+    handleVideoResolutionChange,
+    handleResolutionWidthInput,
+    handleResolutionHeightInput,
+    handleTimelineFitChange,
+    handleVideoFpsChange,
+    handleSegmentFitChange,
+    handleSegmentZoomInput,
+    handleSegmentZoomNumberInput,
+    handleSegmentPosXInput,
+    handleSegmentPosYInput,
+    handleSegmentReset,
     generateImage,
     editImage,
     renderAudio,
@@ -86,6 +106,18 @@ export function RightPanel() {
     setDropTarget(imageLibraryRef.current, false);
   };
 
+  const handleImageLibraryClickEvent = (event: ReactMouseEvent<HTMLDivElement>) => {
+    handleImageLibraryClick(event.nativeEvent);
+  };
+
+  const handleImageLibraryDragStartEvent = (event: DragEvent<HTMLDivElement>) => {
+    handleImageLibraryDragStart(event.nativeEvent);
+  };
+
+  const handleImageLibraryDragEndEvent = (event: DragEvent<HTMLDivElement>) => {
+    handleImageLibraryDragEnd(event.nativeEvent);
+  };
+
   const handleAudioRenderSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     void renderAudio();
@@ -124,11 +156,11 @@ export function RightPanel() {
             <div className="input-row">
               <div className="input-group">
                 <label>Start (s)</label>
-                <input id="start" name="start" type="number" step="0.01" defaultValue="0" />
+                <input id="start" name="start" type="number" step="0.01" defaultValue="0" onInput={handleTrimInputChange} />
               </div>
               <div className="input-group">
                 <label>End (s)</label>
-                <input id="end" name="end" type="number" step="0.01" defaultValue="0" />
+                <input id="end" name="end" type="number" step="0.01" defaultValue="0" onInput={handleTrimInputChange} />
               </div>
             </div>
             <div className="input-group">
@@ -145,13 +177,47 @@ export function RightPanel() {
             </div>
             <div className="fade-control">
               <label>Fade In</label>
-              <input id="fade-in-range" type="range" min="0" max="5" step="0.01" defaultValue="0" />
-              <input id="fadeIn" name="fadeIn" type="number" step="0.01" defaultValue="0" />
+              <input
+                id="fade-in-range"
+                type="range"
+                min="0"
+                max="5"
+                step="0.01"
+                defaultValue="0"
+                onInput={handleFadeInRangeInput}
+                onChange={handleFadeChangeCommit}
+              />
+              <input
+                id="fadeIn"
+                name="fadeIn"
+                type="number"
+                step="0.01"
+                defaultValue="0"
+                onInput={handleFadeInInputChange}
+                onChange={handleFadeChangeCommit}
+              />
             </div>
             <div className="fade-control">
               <label>Fade Out</label>
-              <input id="fade-out-range" type="range" min="0" max="5" step="0.01" defaultValue="0" />
-              <input id="fadeOut" name="fadeOut" type="number" step="0.01" defaultValue="0" />
+              <input
+                id="fade-out-range"
+                type="range"
+                min="0"
+                max="5"
+                step="0.01"
+                defaultValue="0"
+                onInput={handleFadeOutRangeInput}
+                onChange={handleFadeChangeCommit}
+              />
+              <input
+                id="fadeOut"
+                name="fadeOut"
+                type="number"
+                step="0.01"
+                defaultValue="0"
+                onInput={handleFadeOutInputChange}
+                onChange={handleFadeChangeCommit}
+              />
             </div>
           </div>
 
@@ -188,27 +254,45 @@ export function RightPanel() {
           <div className="segment-inspector">
             <div className="input-group">
               <label>Fit</label>
-              <select id="segment-fit" disabled defaultValue="cover">
+              <select id="segment-fit" disabled defaultValue="cover" onChange={handleSegmentFitChange}>
                 <option value="cover">Cover</option>
                 <option value="contain">Contain</option>
               </select>
             </div>
             <div className="input-group">
               <label>Zoom</label>
-              <input id="segment-zoom" type="range" min="1" max="3" step="0.01" defaultValue="1" disabled />
-              <input id="segment-zoom-number" type="number" min="1" max="3" step="0.01" defaultValue="1" disabled />
+              <input
+                id="segment-zoom"
+                type="range"
+                min="1"
+                max="3"
+                step="0.01"
+                defaultValue="1"
+                disabled
+                onInput={handleSegmentZoomInput}
+              />
+              <input
+                id="segment-zoom-number"
+                type="number"
+                min="1"
+                max="3"
+                step="0.01"
+                defaultValue="1"
+                disabled
+                onInput={handleSegmentZoomNumberInput}
+              />
             </div>
             <div className="input-row">
               <div className="input-group">
                 <label>Position X</label>
-                <input id="segment-pos-x" type="range" min="-100" max="100" step="1" defaultValue="0" disabled />
+                <input id="segment-pos-x" type="range" min="-100" max="100" step="1" defaultValue="0" disabled onInput={handleSegmentPosXInput} />
               </div>
               <div className="input-group">
                 <label>Position Y</label>
-                <input id="segment-pos-y" type="range" min="-100" max="100" step="1" defaultValue="0" disabled />
+                <input id="segment-pos-y" type="range" min="-100" max="100" step="1" defaultValue="0" disabled onInput={handleSegmentPosYInput} />
               </div>
             </div>
-            <button type="button" id="segment-reset" className="btn-secondary btn-full" disabled>Reset</button>
+            <button type="button" id="segment-reset" className="btn-secondary btn-full" disabled onClick={handleSegmentReset}>Reset</button>
             <div className="note" id="segment-empty">Select a segment to edit.</div>
           </div>
         </div>
@@ -234,6 +318,9 @@ export function RightPanel() {
             onDragOver={handleImageDragOver}
             onDragLeave={handleImageDragLeave}
             onDrop={handleImageDrop}
+            onClick={handleImageLibraryClickEvent}
+            onDragStart={handleImageLibraryDragStartEvent}
+            onDragEnd={handleImageLibraryDragEndEvent}
           >
             <button type="button" id="image-upload-btn" className="upload-tile" onClick={handleImageUploadClick}>
               <svg viewBox="0 0 24 24"><path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z" /></svg>
@@ -276,7 +363,7 @@ export function RightPanel() {
             <div className="input-row">
               <div className="input-group">
                 <label>Resolution</label>
-                <select id="video-resolution" name="resolution" defaultValue="1080x1920">
+                <select id="video-resolution" name="resolution" defaultValue="1080x1920" onChange={handleVideoResolutionChange}>
                   <option value="1080x1920">1080x1920</option>
                   <option value="1920x1080">1920x1080</option>
                   <option value="1080x1080">1080x1080</option>
@@ -285,7 +372,7 @@ export function RightPanel() {
               </div>
               <div className="input-group">
                 <label>FPS</label>
-                <select id="video-fps" name="fps" defaultValue="30">
+                <select id="video-fps" name="fps" defaultValue="30" onChange={handleVideoFpsChange}>
                   <option value="30">30</option>
                   <option value="24">24</option>
                   <option value="60">60</option>
@@ -294,7 +381,7 @@ export function RightPanel() {
             </div>
             <div className="input-group">
               <label>Timeline Fit</label>
-              <select id="timeline-fit" name="timelineFit" defaultValue="extend_last">
+              <select id="timeline-fit" name="timelineFit" defaultValue="extend_last" onChange={handleTimelineFitChange}>
                 <option value="extend_last">Extend last image</option>
                 <option value="fill_black">Fill gaps with black</option>
                 <option value="error">Require full coverage</option>
@@ -303,11 +390,29 @@ export function RightPanel() {
             <div className="input-row">
               <div className="input-group">
                 <label>Custom Width</label>
-                <input id="resolution-width" name="resolutionWidth" type="number" min="64" step="1" defaultValue="1080" disabled />
+                <input
+                  id="resolution-width"
+                  name="resolutionWidth"
+                  type="number"
+                  min="64"
+                  step="1"
+                  defaultValue="1080"
+                  disabled
+                  onInput={handleResolutionWidthInput}
+                />
               </div>
               <div className="input-group">
                 <label>Custom Height</label>
-                <input id="resolution-height" name="resolutionHeight" type="number" min="64" step="1" defaultValue="1920" disabled />
+                <input
+                  id="resolution-height"
+                  name="resolutionHeight"
+                  type="number"
+                  min="64"
+                  step="1"
+                  defaultValue="1920"
+                  disabled
+                  onInput={handleResolutionHeightInput}
+                />
               </div>
             </div>
           </div>

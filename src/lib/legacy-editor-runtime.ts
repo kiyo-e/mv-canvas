@@ -105,14 +105,7 @@ let isRestoringProject = false;
 let persistTimer = null;
 
 // ===== Sidebar Navigation =====
-const sidebarBtns = document.querySelectorAll('.sidebar-btn');
-
-const switchSidebarPanel = (panelName) => {
-  // Update active state on sidebar buttons
-  sidebarBtns.forEach(btn => {
-    btn.classList.toggle('active', btn.dataset.panel === panelName);
-  });
-
+const setSidebarPanel = (panelName) => {
   // Show/hide panel sections based on data-section attribute
   const allSections = document.querySelectorAll('[data-section]');
   allSections.forEach(section => {
@@ -121,16 +114,8 @@ const switchSidebarPanel = (panelName) => {
   });
 };
 
-// Initialize sidebar click handlers
-sidebarBtns.forEach(btn => {
-  btn.addEventListener('click', () => {
-    const panel = btn.dataset.panel;
-    if (panel) switchSidebarPanel(panel);
-  });
-});
-
 // Initialize with audio panel on load
-setTimeout(() => switchSidebarPanel('audio'), 0);
+setTimeout(() => setSidebarPanel('audio'), 0);
 
 const formatTime = (seconds) => {
   const safe = Math.max(0, seconds || 0);
@@ -1332,6 +1317,7 @@ const renderImageLibrary = () => {
   imageLibrary.forEach((image) => {
     const card = document.createElement('div');
     card.className = 'image-card';
+    card.dataset.imageId = image.id;
     card.draggable = true;
     if (image.id === selectedImageId) {
       card.classList.add('selected');
@@ -1344,21 +1330,6 @@ const renderImageLibrary = () => {
     label.textContent = image.name || 'Image';
     card.appendChild(img);
     card.appendChild(label);
-    card.addEventListener('click', () => {
-      selectedImageId = image.id;
-      renderImageLibrary();
-      queueProjectSave();
-    });
-    card.addEventListener('dragstart', (event) => {
-      if (!event.dataTransfer) return;
-      event.dataTransfer.effectAllowed = 'copy';
-      event.dataTransfer.setData(IMAGE_DRAG_MIME, image.id);
-      event.dataTransfer.setData('text/plain', image.id);
-      card.classList.add('is-dragging');
-    });
-    card.addEventListener('dragend', () => {
-      card.classList.remove('is-dragging');
-    });
     imageLibraryGrid.appendChild(card);
   });
 };
@@ -1966,15 +1937,15 @@ const setWaveformZoom = (zoom) => {
   applyZoom();
 };
 
-window.addEventListener('resize', () => {
+const handleWindowResize = () => {
   if (zoomInput.value === '0') {
     applyZoom();
   }
   updatePreviewAspectRatio();
   renderTimeline();
-});
+};
 
-document.addEventListener('keydown', (e) => {
+const handleGlobalKeyDown = (e) => {
   if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT' || e.target.tagName === 'TEXTAREA') {
     return;
   }
@@ -1997,63 +1968,64 @@ document.addEventListener('keydown', (e) => {
       stopPlayback();
       break;
   }
-});
+};
 
-startInput.addEventListener('input', updateRegionFromInputs);
-endInput.addEventListener('input', updateRegionFromInputs);
+const handleTrimInputChange = () => {
+  updateRegionFromInputs();
+};
 
-fadeInInput.addEventListener('input', () => syncFadeRange(fadeInInput, fadeInRange));
-fadeOutInput.addEventListener('input', () => syncFadeRange(fadeOutInput, fadeOutRange));
-fadeInRange.addEventListener('input', () => syncFadeInput(fadeInRange, fadeInInput));
-fadeOutRange.addEventListener('input', () => syncFadeInput(fadeOutRange, fadeOutInput));
-fadeInInput.addEventListener('change', queueProjectSave);
-fadeOutInput.addEventListener('change', queueProjectSave);
-fadeInRange.addEventListener('change', queueProjectSave);
-fadeOutRange.addEventListener('change', queueProjectSave);
+const handleFadeInInputChange = () => {
+  syncFadeRange(fadeInInput, fadeInRange);
+};
 
-if (videoResolution) {
-  videoResolution.addEventListener('change', () => {
-    syncResolutionInputs();
-    updatePreviewAspectRatio();
-    updateVideoPreview();
-    queueProjectSave();
-  });
-}
+const handleFadeOutInputChange = () => {
+  syncFadeRange(fadeOutInput, fadeOutRange);
+};
 
-if (resolutionWidthInput) {
-  resolutionWidthInput.addEventListener('input', () => {
-    updatePreviewAspectRatio();
-    updateVideoPreview();
-    queueProjectSave();
-  });
-}
+const handleFadeInRangeInput = () => {
+  syncFadeInput(fadeInRange, fadeInInput);
+};
 
-if (resolutionHeightInput) {
-  resolutionHeightInput.addEventListener('input', () => {
-    updatePreviewAspectRatio();
-    updateVideoPreview();
-    queueProjectSave();
-  });
-}
+const handleFadeOutRangeInput = () => {
+  syncFadeInput(fadeOutRange, fadeOutInput);
+};
 
-if (timelineFit) {
-  timelineFit.addEventListener('change', () => {
-    updateVideoPreview();
-    queueProjectSave();
-  });
-}
+const handleFadeChangeCommit = () => {
+  queueProjectSave();
+};
 
-if (videoFps) {
-  videoFps.addEventListener('change', () => {
-    queueProjectSave();
-  });
-}
+const handleVideoResolutionChange = () => {
+  syncResolutionInputs();
+  updatePreviewAspectRatio();
+  updateVideoPreview();
+  queueProjectSave();
+};
 
-if (segmentFitInput) {
-  segmentFitInput.addEventListener('change', () => {
-    updateSelectedSegment({ fit: segmentFitInput.value });
-  });
-}
+const handleResolutionWidthInput = () => {
+  updatePreviewAspectRatio();
+  updateVideoPreview();
+  queueProjectSave();
+};
+
+const handleResolutionHeightInput = () => {
+  updatePreviewAspectRatio();
+  updateVideoPreview();
+  queueProjectSave();
+};
+
+const handleTimelineFitChange = () => {
+  updateVideoPreview();
+  queueProjectSave();
+};
+
+const handleVideoFpsChange = () => {
+  queueProjectSave();
+};
+
+const handleSegmentFitChange = () => {
+  if (!segmentFitInput) return;
+  updateSelectedSegment({ fit: segmentFitInput.value });
+};
 
 const syncZoomInputs = (value) => {
   const numeric = Number(value);
@@ -2062,69 +2034,62 @@ const syncZoomInputs = (value) => {
   if (segmentZoomNumber) segmentZoomNumber.value = formatted;
 };
 
-if (segmentZoomInput) {
-  segmentZoomInput.addEventListener('input', () => {
-    const value = clamp(Number(segmentZoomInput.value || 1), 1, 3);
-    syncZoomInputs(value);
-    updateSelectedSegment({ scale: value });
-  });
-}
+const handleSegmentZoomInput = () => {
+  if (!segmentZoomInput) return;
+  const value = clamp(Number(segmentZoomInput.value || 1), 1, 3);
+  syncZoomInputs(value);
+  updateSelectedSegment({ scale: value });
+};
 
-if (segmentZoomNumber) {
-  segmentZoomNumber.addEventListener('input', () => {
-    const value = clamp(Number(segmentZoomNumber.value || 1), 1, 3);
-    syncZoomInputs(value);
-    updateSelectedSegment({ scale: value });
-  });
-}
+const handleSegmentZoomNumberInput = () => {
+  if (!segmentZoomNumber) return;
+  const value = clamp(Number(segmentZoomNumber.value || 1), 1, 3);
+  syncZoomInputs(value);
+  updateSelectedSegment({ scale: value });
+};
 
-if (segmentPosXInput) {
-  segmentPosXInput.addEventListener('input', () => {
-    const value = clamp(Number(segmentPosXInput.value || 0), -100, 100) / 100;
-    updateSelectedSegment({ offsetX: value });
-  });
-}
+const handleSegmentPosXInput = () => {
+  if (!segmentPosXInput) return;
+  const value = clamp(Number(segmentPosXInput.value || 0), -100, 100) / 100;
+  updateSelectedSegment({ offsetX: value });
+};
 
-if (segmentPosYInput) {
-  segmentPosYInput.addEventListener('input', () => {
-    const value = clamp(Number(segmentPosYInput.value || 0), -100, 100) / 100;
-    updateSelectedSegment({ offsetY: value });
-  });
-}
+const handleSegmentPosYInput = () => {
+  if (!segmentPosYInput) return;
+  const value = clamp(Number(segmentPosYInput.value || 0), -100, 100) / 100;
+  updateSelectedSegment({ offsetY: value });
+};
 
-if (segmentResetBtn) {
-  segmentResetBtn.addEventListener('click', () => {
-    updateSelectedSegment({ fit: 'cover', scale: 1, offsetX: 0, offsetY: 0 });
-    syncZoomInputs(1);
-  });
-}
+const handleSegmentReset = () => {
+  updateSelectedSegment({ fit: 'cover', scale: 1, offsetX: 0, offsetY: 0 });
+  syncZoomInputs(1);
+};
 
-if (previewCanvas) {
-  previewCanvas.addEventListener('pointerdown', (event) => {
-    const segment = getSelectedSegment();
-    if (!segment) return;
-    const imageEntry = imageLibrary.find((img) => img.id === segment.imageId);
-    if (!imageEntry || !imageEntry.element || !imageEntry.element.naturalWidth) return;
-    const { width, height } = resizePreviewCanvas();
-    if (!width || !height) return;
-    const metrics = computeDrawMetrics(segment, imageEntry.element, width, height);
-    previewDrag = {
-      id: segment.id,
-      startX: event.clientX,
-      startY: event.clientY,
-      startOffsetX: segment.offsetX || 0,
-      startOffsetY: segment.offsetY || 0,
-      maxOffsetX: metrics.maxOffsetX,
-      maxOffsetY: metrics.maxOffsetY,
-      panSignX: metrics.panSignX,
-      panSignY: metrics.panSignY
-    };
-    previewCanvas.setPointerCapture(event.pointerId);
-    event.preventDefault();
-  });
-}
+const handlePreviewPointerDown = (event) => {
+  if (!previewCanvas) return;
+  const segment = getSelectedSegment();
+  if (!segment) return;
+  const imageEntry = imageLibrary.find((img) => img.id === segment.imageId);
+  if (!imageEntry || !imageEntry.element || !imageEntry.element.naturalWidth) return;
+  const { width, height } = resizePreviewCanvas();
+  if (!width || !height) return;
+  const metrics = computeDrawMetrics(segment, imageEntry.element, width, height);
+  previewDrag = {
+    id: segment.id,
+    startX: event.clientX,
+    startY: event.clientY,
+    startOffsetX: segment.offsetX || 0,
+    startOffsetY: segment.offsetY || 0,
+    maxOffsetX: metrics.maxOffsetX,
+    maxOffsetY: metrics.maxOffsetY,
+    panSignX: metrics.panSignX,
+    panSignY: metrics.panSignY
+  };
+  previewCanvas.setPointerCapture(event.pointerId);
+  event.preventDefault();
+};
 
-window.addEventListener('pointermove', (event) => {
+const handlePreviewPointerMove = (event) => {
   if (!previewDrag) return;
   const segment = getSelectedSegment();
   if (!segment || segment.id !== previewDrag.id) return;
@@ -2142,25 +2107,17 @@ window.addEventListener('pointermove', (event) => {
     offsetX: clamp(nextOffsetX, -1, 1),
     offsetY: clamp(nextOffsetY, -1, 1)
   });
-});
+};
 
-window.addEventListener('pointerup', () => {
-  if (previewDrag) {
-    previewDrag = null;
-  }
-});
-
-if (previewViewport) {
-  previewViewport.addEventListener('wheel', (event) => {
-    const segment = getSelectedSegment();
-    if (!segment) return;
-    event.preventDefault();
-    const delta = event.deltaY > 0 ? -0.05 : 0.05;
-    const nextScale = clamp(Number(segment.scale || 1) + delta, 1, 3);
-    syncZoomInputs(nextScale);
-    updateSelectedSegment({ scale: nextScale });
-  }, { passive: false });
-}
+const handlePreviewWheel = (event) => {
+  const segment = getSelectedSegment();
+  if (!segment) return;
+  event.preventDefault();
+  const delta = event.deltaY > 0 ? -0.05 : 0.05;
+  const nextScale = clamp(Number(segment.scale || 1) + delta, 1, 3);
+  syncZoomInputs(nextScale);
+  updateSelectedSegment({ scale: nextScale });
+};
 
 syncResolutionInputs();
 updatePreviewAspectRatio();
@@ -2175,8 +2132,46 @@ const clearTimelineDropTarget = () => {
   setDropTarget(timelineSegments, false);
 };
 
-window.addEventListener('dragend', clearTimelineDropTarget);
-window.addEventListener('drop', clearTimelineDropTarget);
+const handleImageLibraryClick = (event) => {
+  if (!imageLibraryGrid) return;
+  const targetElement = event.target instanceof Element ? event.target : null;
+  const card = targetElement ? targetElement.closest('.image-card') : null;
+  if (!card || !imageLibraryGrid.contains(card)) {
+    return;
+  }
+  const imageId = card.dataset.imageId;
+  if (!imageId) {
+    return;
+  }
+  selectedImageId = imageId;
+  renderImageLibrary();
+  queueProjectSave();
+};
+
+const handleImageLibraryDragStart = (event) => {
+  const targetElement = event.target instanceof Element ? event.target : null;
+  const card = targetElement ? targetElement.closest('.image-card') : null;
+  if (!card || !event.dataTransfer) {
+    return;
+  }
+  const imageId = card.dataset.imageId;
+  if (!imageId) {
+    return;
+  }
+  event.dataTransfer.effectAllowed = 'copy';
+  event.dataTransfer.setData(IMAGE_DRAG_MIME, imageId);
+  event.dataTransfer.setData('text/plain', imageId);
+  card.classList.add('is-dragging');
+};
+
+const handleImageLibraryDragEnd = (event) => {
+  const targetElement = event.target instanceof Element ? event.target : null;
+  const card = targetElement ? targetElement.closest('.image-card') : null;
+  if (!card) {
+    return;
+  }
+  card.classList.remove('is-dragging');
+};
 
 const addTimelineSegment = () => {
   if (!selectedImageId) {
@@ -2207,73 +2202,74 @@ const syncTimelineToTrim = () => {
   updateVideoDuration();
 };
 
-if (timelineSegments) {
-  const getDraggedImageId = (event) => {
-    if (!event.dataTransfer) return '';
-    return event.dataTransfer.getData(IMAGE_DRAG_MIME) || event.dataTransfer.getData('text/plain') || '';
+const getDraggedImageId = (event) => {
+  if (!event.dataTransfer) return '';
+  return event.dataTransfer.getData(IMAGE_DRAG_MIME) || event.dataTransfer.getData('text/plain') || '';
+};
+
+const handleTimelineDragOver = (event) => {
+  const imageId = getDraggedImageId(event);
+  if (!imageId) return;
+  event.preventDefault();
+  if (event.dataTransfer) {
+    event.dataTransfer.dropEffect = 'copy';
+  }
+  setDropTarget(timelineSegments, true);
+};
+
+const handleTimelineDragLeave = (event) => {
+  if (!timelineSegments) return;
+  const related = event.relatedTarget instanceof Node ? event.relatedTarget : null;
+  if (related && timelineSegments.contains(related)) return;
+  setDropTarget(timelineSegments, false);
+};
+
+const handleTimelineDrop = (event) => {
+  if (!timelineSegments) return;
+  const imageId = getDraggedImageId(event);
+  if (!imageId) return;
+  event.preventDefault();
+  setDropTarget(timelineSegments, false);
+  const rect = timelineSegments.getBoundingClientRect();
+  const width = timelineSegments.clientWidth || rect.width;
+  if (!width) return;
+  const { duration } = getTrimRange();
+  const ratio = clamp((event.clientX - rect.left) / width, 0, 1);
+  const created = addTimelineSegmentAt(imageId, ratio * duration);
+  if (!created) return;
+  selectedImageId = imageId;
+  renderImageLibrary();
+  setImageStatus('Segment added from asset.');
+};
+
+const handleTimelinePointerDown = (event) => {
+  if (!timelineSegments) return;
+  const targetElement = event.target instanceof Element ? event.target : null;
+  const target = targetElement ? targetElement.closest('.timeline-segment') : null;
+  if (!target) return;
+  const handle = targetElement ? targetElement.closest('.segment-handle') : null;
+  const mode = handle ? handle.dataset.handle : 'move';
+  const segment = segments.find((item) => item.id === target.dataset.segmentId);
+  if (!segment) return;
+  setSelectedSegment(segment.id, false);
+  const { duration } = getTrimRange();
+  if (!duration) return;
+  const width = timelineSegments.clientWidth || (timelineTracks ? timelineTracks.clientWidth : 0);
+  if (!width) return;
+  dragState = {
+    id: segment.id,
+    mode,
+    startX: event.clientX,
+    startStart: segment.start,
+    startEnd: segment.end,
+    duration,
+    pxPerSec: width / duration
   };
+  target.classList.add('is-dragging');
+  target.setPointerCapture(event.pointerId);
+};
 
-  timelineSegments.addEventListener('dragover', (event) => {
-    const imageId = getDraggedImageId(event);
-    if (!imageId) return;
-    event.preventDefault();
-    if (event.dataTransfer) {
-      event.dataTransfer.dropEffect = 'copy';
-    }
-    setDropTarget(timelineSegments, true);
-  });
-
-  timelineSegments.addEventListener('dragleave', (event) => {
-    const related = event.relatedTarget instanceof Node ? event.relatedTarget : null;
-    if (related && timelineSegments.contains(related)) return;
-    setDropTarget(timelineSegments, false);
-  });
-
-  timelineSegments.addEventListener('drop', (event) => {
-    const imageId = getDraggedImageId(event);
-    if (!imageId) return;
-    event.preventDefault();
-    setDropTarget(timelineSegments, false);
-    const rect = timelineSegments.getBoundingClientRect();
-    const width = timelineSegments.clientWidth || rect.width;
-    if (!width) return;
-    const { duration } = getTrimRange();
-    const ratio = clamp((event.clientX - rect.left) / width, 0, 1);
-    const created = addTimelineSegmentAt(imageId, ratio * duration);
-    if (!created) return;
-    selectedImageId = imageId;
-    renderImageLibrary();
-    setImageStatus('Segment added from asset.');
-  });
-
-  timelineSegments.addEventListener('pointerdown', (event) => {
-    const targetElement = event.target instanceof Element ? event.target : null;
-    const target = targetElement ? targetElement.closest('.timeline-segment') : null;
-    if (!target) return;
-    const handle = targetElement ? targetElement.closest('.segment-handle') : null;
-    const mode = handle ? handle.dataset.handle : 'move';
-    const segment = segments.find((item) => item.id === target.dataset.segmentId);
-    if (!segment) return;
-    setSelectedSegment(segment.id, false);
-    const { duration } = getTrimRange();
-    if (!duration) return;
-    const width = timelineSegments.clientWidth || (timelineTracks ? timelineTracks.clientWidth : 0);
-    if (!width) return;
-    dragState = {
-      id: segment.id,
-      mode,
-      startX: event.clientX,
-      startStart: segment.start,
-      startEnd: segment.end,
-      duration,
-      pxPerSec: width / duration
-    };
-    target.classList.add('is-dragging');
-    target.setPointerCapture(event.pointerId);
-  });
-}
-
-window.addEventListener('pointermove', (event) => {
+const handleTimelinePointerMove = (event) => {
   if (!dragState) return;
   const segment = segments.find((item) => item.id === dragState.id);
   if (!segment) return;
@@ -2301,14 +2297,22 @@ window.addEventListener('pointermove', (event) => {
   segment.start = newStart;
   segment.end = newEnd;
   renderTimeline();
-});
+};
 
-window.addEventListener('pointerup', () => {
+const handleGlobalPointerMove = (event) => {
+  handlePreviewPointerMove(event);
+  handleTimelinePointerMove(event);
+};
+
+const handleGlobalPointerUp = () => {
+  if (previewDrag) {
+    previewDrag = null;
+  }
   if (dragState) {
     dragState = null;
     queueProjectSave();
   }
-});
+};
 
 renderImageLibrary();
 restoreProjectSnapshot();
@@ -2360,13 +2364,13 @@ const handleExportWorkerFailure = (message) => {
   setVideoRenderingState(false);
 };
 
-exportWorker.addEventListener('error', (event) => {
+exportWorker.onerror = (event) => {
   handleExportWorkerFailure('Export worker error: ' + (event.message || 'Unknown error'));
-});
+};
 
-exportWorker.addEventListener('messageerror', () => {
+exportWorker.onmessageerror = () => {
   handleExportWorkerFailure('Export worker message error');
-});
+};
 
 const requestGeminiImage = async (_path, payload) => {
   const apiKey = (geminiApiKeyInput && geminiApiKeyInput.value || '').trim();
@@ -2645,14 +2649,46 @@ const renderAudio = async () => {
 };
 
 const runtimeApi = {
+  setSidebarPanel,
   ingestAudioFiles,
   ingestImageFiles,
+  handleImageLibraryClick,
+  handleImageLibraryDragStart,
+  handleImageLibraryDragEnd,
   playTrimmed,
   stopPlayback,
   skipBack,
   skipForward,
   setPlaybackVolume,
   setWaveformZoom,
+  handleWindowResize,
+  handleGlobalKeyDown,
+  handleTrimInputChange,
+  handleFadeInInputChange,
+  handleFadeOutInputChange,
+  handleFadeInRangeInput,
+  handleFadeOutRangeInput,
+  handleFadeChangeCommit,
+  handleVideoResolutionChange,
+  handleResolutionWidthInput,
+  handleResolutionHeightInput,
+  handleTimelineFitChange,
+  handleVideoFpsChange,
+  handleSegmentFitChange,
+  handleSegmentZoomInput,
+  handleSegmentZoomNumberInput,
+  handleSegmentPosXInput,
+  handleSegmentPosYInput,
+  handleSegmentReset,
+  handlePreviewPointerDown,
+  handlePreviewWheel,
+  clearTimelineDropTarget,
+  handleTimelineDragOver,
+  handleTimelineDragLeave,
+  handleTimelineDrop,
+  handleTimelinePointerDown,
+  handleGlobalPointerMove,
+  handleGlobalPointerUp,
   resetRegion,
   addTimelineSegment,
   clearTimelineSegments,

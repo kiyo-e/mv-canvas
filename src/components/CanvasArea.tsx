@@ -1,4 +1,4 @@
-import { useRef, type DragEvent, type FormEvent } from 'react';
+import { useRef, type DragEvent, type FormEvent, type PointerEvent as ReactPointerEvent, type WheelEvent as ReactWheelEvent } from 'react';
 import { useEditorRuntime } from '../lib/editor-runtime-context';
 
 export function CanvasArea() {
@@ -11,6 +11,12 @@ export function CanvasArea() {
     skipForward,
     setPlaybackVolume,
     setWaveformZoom,
+    handlePreviewPointerDown,
+    handlePreviewWheel,
+    handleTimelineDragOver,
+    handleTimelineDragLeave,
+    handleTimelineDrop,
+    handleTimelinePointerDown,
     addTimelineSegment,
     clearTimelineSegments
   } = useEditorRuntime();
@@ -56,6 +62,30 @@ export function CanvasArea() {
   const handleZoomInput = (event: FormEvent<HTMLInputElement>) => {
     const input = event.currentTarget;
     setWaveformZoom(Number(input.value || 0));
+  };
+
+  const handlePreviewCanvasPointerDown = (event: ReactPointerEvent<HTMLCanvasElement>) => {
+    handlePreviewPointerDown(event.nativeEvent);
+  };
+
+  const handlePreviewViewportWheel = (event: ReactWheelEvent<HTMLDivElement>) => {
+    handlePreviewWheel(event.nativeEvent);
+  };
+
+  const handleTimelineSegmentsDragOver = (event: DragEvent<HTMLDivElement>) => {
+    handleTimelineDragOver(event.nativeEvent);
+  };
+
+  const handleTimelineSegmentsDragLeave = (event: DragEvent<HTMLDivElement>) => {
+    handleTimelineDragLeave(event.nativeEvent);
+  };
+
+  const handleTimelineSegmentsDrop = (event: DragEvent<HTMLDivElement>) => {
+    handleTimelineDrop(event.nativeEvent);
+  };
+
+  const handleTimelineSegmentsPointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
+    handleTimelinePointerDown(event.nativeEvent);
   };
 
   return (
@@ -118,8 +148,8 @@ export function CanvasArea() {
           <div className="preview-header">
             <span className="preview-label">Preview</span>
           </div>
-          <div className="preview-viewport">
-            <canvas id="preview-canvas" aria-label="Preview" hidden />
+          <div className="preview-viewport" onWheel={handlePreviewViewportWheel}>
+            <canvas id="preview-canvas" aria-label="Preview" hidden onPointerDown={handlePreviewCanvasPointerDown} />
             <video id="video-preview" controls hidden />
             <div className="preview-placeholder" id="preview-placeholder">
               <svg viewBox="0 0 24 24">
@@ -160,7 +190,14 @@ export function CanvasArea() {
                   Image
                 </div>
                 <div className="timeline-track-content">
-                  <div className="timeline-segments" id="timeline-segments" />
+                  <div
+                    className="timeline-segments"
+                    id="timeline-segments"
+                    onDragOver={handleTimelineSegmentsDragOver}
+                    onDragLeave={handleTimelineSegmentsDragLeave}
+                    onDrop={handleTimelineSegmentsDrop}
+                    onPointerDown={handleTimelineSegmentsPointerDown}
+                  />
                 </div>
               </div>
               <div className="timeline-track track-audio">
