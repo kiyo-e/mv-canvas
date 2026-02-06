@@ -1,42 +1,124 @@
-import type { GeneratedImage } from './types';
+import { useRef, type ChangeEvent, type DragEvent, type FormEvent } from 'react';
+import { useEditorRuntime } from '../lib/editor-runtime-context';
 
-interface RightPanelProps {
-  apiKey: string;
-  model: string;
-  prompt: string;
-  imageStatus: string;
-  isGenerating: boolean;
-  images: GeneratedImage[];
-  selectedImageId?: string;
-  onApiKeyChange: (value: string) => void;
-  onModelChange: (value: string) => void;
-  onPromptChange: (value: string) => void;
-  onGenerate: () => void;
-  onSelectImage: (id: string) => void;
-}
+export function RightPanel() {
+  const {
+    ingestAudioFiles,
+    ingestImageFiles,
+    hasDraggedFiles,
+    resetRegion,
+    generateImage,
+    editImage,
+    renderAudio,
+    renderVideo
+  } = useEditorRuntime();
+  const audioDropRef = useRef<HTMLDivElement | null>(null);
+  const imageLibraryRef = useRef<HTMLDivElement | null>(null);
+  const imageUploadInputRef = useRef<HTMLInputElement | null>(null);
 
-export function RightPanel(props: RightPanelProps) {
+  const setDropTarget = (element: HTMLElement | null, active: boolean) => {
+    if (!element) {
+      return;
+    }
+    element.classList.toggle('is-drop-target', active);
+  };
+
+  const handleAudioInputChange = (event: ChangeEvent<HTMLInputElement>) => {
+    ingestAudioFiles(event.target.files);
+  };
+
+  const handleAudioDragOver = (event: DragEvent<HTMLDivElement>) => {
+    if (!hasDraggedFiles(event)) {
+      return;
+    }
+    event.preventDefault();
+    setDropTarget(audioDropRef.current, true);
+  };
+
+  const handleAudioDragLeave = (event: DragEvent<HTMLDivElement>) => {
+    const related = event.relatedTarget instanceof Node ? event.relatedTarget : null;
+    if (related && audioDropRef.current?.contains(related)) {
+      return;
+    }
+    setDropTarget(audioDropRef.current, false);
+  };
+
+  const handleAudioDrop = (event: DragEvent<HTMLDivElement>) => {
+    if (!hasDraggedFiles(event)) {
+      return;
+    }
+    event.preventDefault();
+    ingestAudioFiles(event.dataTransfer.files);
+    setDropTarget(audioDropRef.current, false);
+  };
+
+  const handleImageUploadClick = () => {
+    imageUploadInputRef.current?.click();
+  };
+
+  const handleImageInputChange = (event: ChangeEvent<HTMLInputElement>) => {
+    ingestImageFiles(event.target.files);
+    event.target.value = '';
+  };
+
+  const handleImageDragOver = (event: DragEvent<HTMLDivElement>) => {
+    if (!hasDraggedFiles(event)) {
+      return;
+    }
+    event.preventDefault();
+    setDropTarget(imageLibraryRef.current, true);
+  };
+
+  const handleImageDragLeave = (event: DragEvent<HTMLDivElement>) => {
+    const related = event.relatedTarget instanceof Node ? event.relatedTarget : null;
+    if (related && imageLibraryRef.current?.contains(related)) {
+      return;
+    }
+    setDropTarget(imageLibraryRef.current, false);
+  };
+
+  const handleImageDrop = (event: DragEvent<HTMLDivElement>) => {
+    if (!hasDraggedFiles(event)) {
+      return;
+    }
+    event.preventDefault();
+    ingestImageFiles(event.dataTransfer.files);
+    setDropTarget(imageLibraryRef.current, false);
+  };
+
+  const handleAudioRenderSubmit = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    void renderAudio();
+  };
+
+  const handleVideoRenderSubmit = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    void renderVideo();
+  };
+
   return (
     <aside className="right-panel">
       <div className="panel-content">
-        <form id="editor-form">
+        <form id="editor-form" onSubmit={handleAudioRenderSubmit}>
           <div className="panel-section" data-section="audio">
             <div className="section-title">
-              <svg viewBox="0 0 24 24">
-                <path d="M12 3v10.55c-.59-.34-1.27-.55-2-.55-2.21 0-4 1.79-4 4s1.79 4 4 4 4-1.79 4-4V7h4V3h-6z" />
-              </svg>
+              <svg viewBox="0 0 24 24"><path d="M12 3v10.55c-.59-.34-1.27-.55-2-.55-2.21 0-4 1.79-4 4s1.79 4 4 4 4-1.79 4-4V7h4V3h-6z" /></svg>
               Audio Source
             </div>
-            <div className="input-group">
-              <input id="audio" name="audio" type="file" accept="audio/*" />
+            <div
+              className="input-group"
+              ref={audioDropRef}
+              onDragOver={handleAudioDragOver}
+              onDragLeave={handleAudioDragLeave}
+              onDrop={handleAudioDrop}
+            >
+              <input id="audio" name="audio" type="file" accept="audio/*" onChange={handleAudioInputChange} />
             </div>
           </div>
 
           <div className="panel-section" data-section="audio">
             <div className="section-title">
-              <svg viewBox="0 0 24 24">
-                <path d="M15.5 14h-.79l-.28-.27C15.41 12.59 16 11.11 16 9.5 16 5.91 13.09 3 9.5 3S3 5.91 3 9.5 5.91 16 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5z" />
-              </svg>
+              <svg viewBox="0 0 24 24"><path d="M15.5 14h-.79l-.28-.27C15.41 12.59 16 11.11 16 9.5 16 5.91 13.09 3 9.5 3S3 5.91 3 9.5 5.91 16 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5z" /></svg>
               Trim Range
             </div>
             <div className="input-row">
@@ -53,16 +135,12 @@ export function RightPanel(props: RightPanelProps) {
               <label>Duration</label>
               <input id="duration" name="duration" type="number" step="0.01" defaultValue="0" disabled />
             </div>
-            <button type="button" id="reset-region" className="btn-secondary btn-full">
-              Reset to Full Length
-            </button>
+            <button type="button" id="reset-region" className="btn-secondary btn-full" onClick={resetRegion}>Reset to Full Length</button>
           </div>
 
           <div className="panel-section" data-section="audio">
             <div className="section-title">
-              <svg viewBox="0 0 24 24">
-                <path d="M16 6l2.29 2.29-4.88 4.88-4-4L2 16.59 3.41 18l6-6 4 4 6.3-6.29L22 12V6h-6z" />
-              </svg>
+              <svg viewBox="0 0 24 24"><path d="M16 6l2.29 2.29-4.88 4.88-4-4L2 16.59 3.41 18l6-6 4 4 6.3-6.29L22 12V6h-6z" /></svg>
               Fade Effects
             </div>
             <div className="fade-control">
@@ -79,9 +157,7 @@ export function RightPanel(props: RightPanelProps) {
 
           <div className="panel-section" data-section="audio">
             <div className="section-title">
-              <svg viewBox="0 0 24 24">
-                <path d="M19 9h-4V3H9v6H5l7 7 7-7zM5 18v2h14v-2H5z" />
-              </svg>
+              <svg viewBox="0 0 24 24"><path d="M19 9h-4V3H9v6H5l7 7 7-7zM5 18v2h14v-2H5z" /></svg>
               Audio Format
             </div>
             <div className="input-group">
@@ -94,25 +170,19 @@ export function RightPanel(props: RightPanelProps) {
 
         <div className="output-section" data-section="audio">
           <div className="output-header">
-            <div className="output-led ready" id="output-led" />
-            <span className="status" id="status">
-              Ready
-            </span>
+            <div className="output-led" id="output-led" />
+            <span className="status" id="status">Ready</span>
           </div>
           <audio id="preview" controls hidden />
           <a id="download" className="download" href="#" hidden>
-            <svg viewBox="0 0 24 24">
-              <path d="M19 9h-4V3H9v6H5l7 7 7-7zM5 18v2h14v-2H5z" />
-            </svg>
+            <svg viewBox="0 0 24 24"><path d="M19 9h-4V3H9v6H5l7 7 7-7zM5 18v2h14v-2H5z" /></svg>
             Download audio
           </a>
         </div>
 
         <div className="panel-section" data-section="images">
           <div className="section-title">
-            <svg viewBox="0 0 24 24">
-              <path d="M3 5h18v14H3V5zm2 2v10h14V7H5zm2 2h4v2H7V9zm6 0h4v2h-4V9z" />
-            </svg>
+            <svg viewBox="0 0 24 24"><path d="M3 5h18v14H3V5zm2 2v10h14V7H5zm2 2h4v2H7V9zm6 0h4v2h-4V9z" /></svg>
             Selected Segment
           </div>
           <div className="segment-inspector">
@@ -126,15 +196,7 @@ export function RightPanel(props: RightPanelProps) {
             <div className="input-group">
               <label>Zoom</label>
               <input id="segment-zoom" type="range" min="1" max="3" step="0.01" defaultValue="1" disabled />
-              <input
-                id="segment-zoom-number"
-                type="number"
-                min="1"
-                max="3"
-                step="0.01"
-                defaultValue="1"
-                disabled
-              />
+              <input id="segment-zoom-number" type="number" min="1" max="3" step="0.01" defaultValue="1" disabled />
             </div>
             <div className="input-row">
               <div className="input-group">
@@ -146,94 +208,69 @@ export function RightPanel(props: RightPanelProps) {
                 <input id="segment-pos-y" type="range" min="-100" max="100" step="1" defaultValue="0" disabled />
               </div>
             </div>
-            <button type="button" id="segment-reset" className="btn-secondary btn-full" disabled>
-              Reset
-            </button>
-            <div className="note" id="segment-empty">
-              Select a segment to edit.
-            </div>
+            <button type="button" id="segment-reset" className="btn-secondary btn-full" disabled>Reset</button>
+            <div className="note" id="segment-empty">Select a segment to edit.</div>
           </div>
         </div>
 
         <div className="panel-section" data-section="images">
           <div className="section-title">
-            <svg viewBox="0 0 24 24">
-              <path d="M21 19V5c0-1.1-.9-2-2-2H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2zM8.5 13.5l2.5 3.01L14.5 12l4.5 6H5l3.5-4.5z" />
-            </svg>
+            <svg viewBox="0 0 24 24"><path d="M21 19V5c0-1.1-.9-2-2-2H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2zM8.5 13.5l2.5 3.01L14.5 12l4.5 6H5l3.5-4.5z" /></svg>
             Image Library
           </div>
-          <input id="image-upload" type="file" accept="image/*" multiple hidden />
-          <div className="image-library-grid" id="image-library">
-            <button type="button" id="image-upload-btn" className="upload-tile">
-              <svg viewBox="0 0 24 24">
-                <path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z" />
-              </svg>
+          <input
+            id="image-upload"
+            ref={imageUploadInputRef}
+            type="file"
+            accept="image/*"
+            multiple
+            hidden
+            onChange={handleImageInputChange}
+          />
+          <div
+            className="image-library-grid"
+            id="image-library"
+            ref={imageLibraryRef}
+            onDragOver={handleImageDragOver}
+            onDragLeave={handleImageDragLeave}
+            onDrop={handleImageDrop}
+          >
+            <button type="button" id="image-upload-btn" className="upload-tile" onClick={handleImageUploadClick}>
+              <svg viewBox="0 0 24 24"><path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z" /></svg>
               Add
             </button>
-            {props.images.map((image) => (
-              <button
-                key={image.id}
-                type="button"
-                className={image.id === props.selectedImageId ? 'image-card selected' : 'image-card'}
-                onClick={() => props.onSelectImage(image.id)}
-              >
-                <img src={`data:${image.mimeType};base64,${image.base64}`} alt={image.prompt} />
-                <span className="image-label">{image.prompt}</span>
-              </button>
-            ))}
           </div>
         </div>
 
         <div className="panel-section" data-section="ai">
           <div className="section-title">
-            <svg viewBox="0 0 24 24">
-              <path d="M19 9l1.25-2.75L23 5l-2.75-1.25L19 1l-1.25 2.75L15 5l2.75 1.25L19 9z" />
-            </svg>
+            <svg viewBox="0 0 24 24"><path d="M19 9l1.25-2.75L23 5l-2.75-1.25L19 1l-1.25 2.75L15 5l2.75 1.25L19 9z" /></svg>
             AI Image
           </div>
           <div className="ai-panel">
             <div className="input-group">
               <label>Gemini API Key (BYOK)</label>
-              <input
-                type="password"
-                value={props.apiKey}
-                onChange={(event) => props.onApiKeyChange(event.target.value)}
-                placeholder="AIza..."
-              />
+              <input id="gemini-api-key" type="password" placeholder="AIza..." autoComplete="off" />
             </div>
             <div className="input-group">
               <label>Model</label>
-              <input value={props.model} onChange={(event) => props.onModelChange(event.target.value)} />
+              <input id="gemini-model" defaultValue="gemini-2.0-flash-preview-image-generation" />
             </div>
             <div className="input-group">
-              <textarea
-                id="image-prompt"
-                rows={2}
-                placeholder="Describe the scene..."
-                value={props.prompt}
-                onChange={(event) => props.onPromptChange(event.target.value)}
-              />
+              <textarea id="image-prompt" rows={2} placeholder="Describe the scene..." />
             </div>
             <div className="ai-actions">
-              <button type="button" id="generate-image" className="btn-secondary" onClick={props.onGenerate}>
-                {props.isGenerating ? 'Generating...' : 'Generate'}
-              </button>
-              <button type="button" id="edit-image" className="btn-ghost" disabled>
-                Edit
-              </button>
+              <button type="button" id="generate-image" className="btn-secondary" onClick={() => void generateImage()}>Generate</button>
+              <button type="button" id="edit-image" className="btn-ghost" onClick={() => void editImage()}>Edit</button>
             </div>
-            <div className="note" id="image-status">
-              {props.imageStatus}
-            </div>
+            <div className="note" id="image-status">AI-generated images appear in library</div>
           </div>
         </div>
 
-        <form id="video-form">
+        <form id="video-form" onSubmit={handleVideoRenderSubmit}>
           <div className="panel-section" data-section="settings">
             <div className="section-title">
-              <svg viewBox="0 0 24 24">
-                <path d="M10 16.5l6-4.5-6-4.5v9zm-6-10.5h2v12h-2v-12zm14 0h2v12h-2v-12z" />
-              </svg>
+              <svg viewBox="0 0 24 24"><path d="M10 16.5l6-4.5-6-4.5v9zm-6-10.5h2v12h-2v-12zm14 0h2v12h-2v-12z" /></svg>
               Video Settings
             </div>
             <div className="input-row">
@@ -266,27 +303,11 @@ export function RightPanel(props: RightPanelProps) {
             <div className="input-row">
               <div className="input-group">
                 <label>Custom Width</label>
-                <input
-                  id="resolution-width"
-                  name="resolutionWidth"
-                  type="number"
-                  min="64"
-                  step="1"
-                  defaultValue="1080"
-                  disabled
-                />
+                <input id="resolution-width" name="resolutionWidth" type="number" min="64" step="1" defaultValue="1080" disabled />
               </div>
               <div className="input-group">
                 <label>Custom Height</label>
-                <input
-                  id="resolution-height"
-                  name="resolutionHeight"
-                  type="number"
-                  min="64"
-                  step="1"
-                  defaultValue="1920"
-                  disabled
-                />
+                <input id="resolution-height" name="resolutionHeight" type="number" min="64" step="1" defaultValue="1920" disabled />
               </div>
             </div>
           </div>
@@ -294,15 +315,11 @@ export function RightPanel(props: RightPanelProps) {
 
         <div className="output-section video-output" data-section="settings">
           <div className="output-header">
-            <div className="output-led ready" id="video-output-led" />
-            <span className="status" id="video-status">
-              Ready
-            </span>
+            <div className="output-led" id="video-output-led" />
+            <span className="status" id="video-status">Ready</span>
           </div>
           <a id="video-download" className="download" href="#" hidden>
-            <svg viewBox="0 0 24 24">
-              <path d="M19 9h-4V3H9v6H5l7 7 7-7zM5 18v2h14v-2H5z" />
-            </svg>
+            <svg viewBox="0 0 24 24"><path d="M19 9h-4V3H9v6H5l7 7 7-7zM5 18v2h14v-2H5z" /></svg>
             Download video
           </a>
         </div>
