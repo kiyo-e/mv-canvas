@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
-import { useEditorRuntime } from '../lib/editor-runtime-context';
+import { useEditorActions } from '../editor/hooks/use-editor-actions';
 
 export function LeftSidebar() {
-  const { setSidebarPanel } = useEditorRuntime();
+  const { setSidebarPanel } = useEditorActions();
   const [activePanel, setActivePanel] = useState('audio');
 
   useEffect(() => {

@@ -1,5 +1,5 @@
 import { useRef, type ChangeEvent, type DragEvent, type FormEvent, type MouseEvent as ReactMouseEvent } from 'react';
-import { useEditorRuntime } from '../lib/editor-runtime-context';
+import { useEditorActions } from '../editor/hooks/use-editor-actions';
 
 export function RightPanel() {
   const {
@@ -31,7 +31,7 @@ export function RightPanel() {
     editImage,
     renderAudio,
     renderVideo
-  } = useEditorRuntime();
+  } = useEditorActions();
   const audioDropRef = useRef<HTMLDivElement | null>(null);
   const imageLibraryRef = useRef<HTMLDivElement | null>(null);
   const imageUploadInputRef = useRef<HTMLInputElement | null>(null);

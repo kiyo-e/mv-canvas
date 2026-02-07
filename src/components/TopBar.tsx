@@ -1,7 +1,7 @@
-import { useEditorRuntime } from '../lib/editor-runtime-context';
+import { useEditorActions } from '../editor/hooks/use-editor-actions';
 
 export function TopBar() {
-  const { renderAudio, renderVideo } = useEditorRuntime();
+  const { renderAudio, renderVideo } = useEditorActions();
 
   return (
     <header className="topbar">

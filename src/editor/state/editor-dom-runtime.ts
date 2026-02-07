@@ -1,20 +1,21 @@
 // @ts-nocheck
+import { requestGeminiImage as requestGeminiImageViaService } from '../services/gemini-client';
 
-export function initLegacyEditorRuntime() {
+export function initEditorDomRuntime() {
   if (typeof window === 'undefined') {
     return;
   }
-  if (window.__legacyEditorRuntimeApi) {
-    return window.__legacyEditorRuntimeApi;
+  if (window.__editorDomRuntimeApi) {
+    return window.__editorDomRuntimeApi;
   }
-  if (window.__legacyEditorRuntimeInitialized) {
-    return window.__legacyEditorRuntimeApi;
+  if (window.__editorDomRuntimeInitialized) {
+    return window.__editorDomRuntimeApi;
   }
   if (!document.getElementById('editor-form')) {
     return;
   }
 
-  window.__legacyEditorRuntimeInitialized = true;
+  window.__editorDomRuntimeInitialized = true;
 
 const status = document.getElementById('status');
 const preview = document.getElementById('preview');
@@ -201,12 +202,15 @@ const updateTimeline = () => {
   }
   currentTimeLabel.textContent = formatTime(wavesurfer.getCurrentTime());
   totalTimeLabel.textContent = formatTime(fileDuration);
-  if (timelinePlayhead && timelineTracks) {
+  if (timelinePlayhead && timelineTracks && timelineSegments) {
     const { start, duration } = getTrimRange();
     const relative = clamp(wavesurfer.getCurrentTime() - start, 0, duration || 0);
     const ratio = duration ? relative / duration : 0;
-    const trackWidth = timelineTracks.clientWidth - 54; // 50px label + 4px margin
-    const leftPos = 50 + (ratio * trackWidth);
+    const segmentsRect = timelineSegments.getBoundingClientRect();
+    const tracksRect = timelineTracks.getBoundingClientRect();
+    const segmentsWidth = timelineSegments.clientWidth || segmentsRect.width;
+    const segmentsLeft = segmentsRect.left - tracksRect.left;
+    const leftPos = segmentsLeft + (ratio * segmentsWidth);
     timelinePlayhead.style.left = leftPos + 'px';
   }
 };
@@ -252,9 +256,7 @@ const buildRenderSegmentsLocal = (segmentsInput, duration, fit) => {
         rendered.push({ start: cursor, end: start, type: 'color' });
       }
       if (fit === 'extend_last') {
-        if (rendered.length === 0) {
-          start = cursor;
-        } else {
+        if (rendered.length > 0) {
           rendered[rendered.length - 1].end = start;
         }
       }
@@ -293,6 +295,21 @@ const buildRenderSegmentsLocal = (segmentsInput, duration, fit) => {
   }
 
   return { segments: rendered.filter((segment) => segment.end > segment.start) };
+};
+
+const buildPreviewSegmentsLocal = (segmentsInput, duration) => {
+  return segmentsInput
+    .map((segment) => {
+      const start = Math.max(0, segment.start);
+      const end = Math.min(duration, segment.end);
+      const segmentFit = segment.fit === 'contain' ? 'contain' : 'cover';
+      const scale = clamp(Number(segment.scale || 1), 1, 3);
+      const offsetX = clamp(Number(segment.offsetX || 0), -1, 1);
+      const offsetY = clamp(Number(segment.offsetY || 0), -1, 1);
+      return { ...segment, start, end, fit: segmentFit, scale, offsetX, offsetY, type: 'image' };
+    })
+    .filter((segment) => segment.end > segment.start)
+    .sort((a, b) => a.start - b.start);
 };
 
 const resolvePreviewResolution = () => {
@@ -426,24 +443,15 @@ const updateVideoPreview = () => {
     return;
   }
 
-  const renderResult = buildRenderSegmentsLocal(segments, duration, getTimelineFitValue());
-  if (renderResult.error) {
-    setPreviewPlaceholder(renderResult.error);
-    return;
-  }
+  const previewSegments = buildPreviewSegmentsLocal(segments, duration);
 
   const currentTime = wavesurfer ? wavesurfer.getCurrentTime() : 0;
   const relativeTime = currentTime - start;
-  const currentSegment = renderResult.segments.find(seg =>
+  const currentSegment = previewSegments.find(seg =>
     relativeTime >= seg.start && relativeTime < seg.end
   );
 
   if (!currentSegment) {
-    setPreviewPlaceholder('No segment at this time');
-    return;
-  }
-
-  if (currentSegment.type === 'color') {
     ctx.fillStyle = '#000';
     ctx.fillRect(0, 0, width, height);
     showPreviewCanvas();
@@ -858,9 +866,7 @@ const exportWorker = (() => {
             rendered.push({ start: cursor, end: start, type: 'color' });
           }
           if (fit === 'extend_last') {
-            if (rendered.length === 0) {
-              start = cursor;
-            } else {
+            if (rendered.length > 0) {
               rendered[rendered.length - 1].end = start;
             }
           }
@@ -1058,7 +1064,12 @@ const exportWorker = (() => {
         ) {
           segmentIndex += 1;
         }
-        const segment = renderResult.segments[Math.min(segmentIndex, renderResult.segments.length - 1)];
+        const currentSegment = segmentIndex < renderResult.segments.length
+          ? renderResult.segments[segmentIndex]
+          : null;
+        const segment = currentSegment && timestamp >= currentSegment.start
+          ? currentSegment
+          : null;
         drawSegmentFrame(ctx, segment, imageBitmaps, width, height);
         await videoSource.add(timestamp, 1 / payload.fps);
         const progress = Math.floor(((i + 1) / totalFrames) * 100);
@@ -2067,6 +2078,7 @@ const handleSegmentReset = () => {
 
 const handlePreviewPointerDown = (event) => {
   if (!previewCanvas) return;
+  if (event.button !== 0) return;
   const segment = getSelectedSegment();
   if (!segment) return;
   const imageEntry = imageLibrary.find((img) => img.id === segment.imageId);
@@ -2083,7 +2095,8 @@ const handlePreviewPointerDown = (event) => {
     maxOffsetX: metrics.maxOffsetX,
     maxOffsetY: metrics.maxOffsetY,
     panSignX: metrics.panSignX,
-    panSignY: metrics.panSignY
+    panSignY: metrics.panSignY,
+    pointerId: event.pointerId
   };
   previewCanvas.setPointerCapture(event.pointerId);
   event.preventDefault();
@@ -2093,14 +2106,17 @@ const handlePreviewPointerMove = (event) => {
   if (!previewDrag) return;
   const segment = getSelectedSegment();
   if (!segment || segment.id !== previewDrag.id) return;
+  const deltaX = event.clientX - previewDrag.startX;
+  const deltaY = event.clientY - previewDrag.startY;
+  if (Math.abs(deltaX) < 1 && Math.abs(deltaY) < 1) {
+    return;
+  }
   let nextOffsetX = previewDrag.startOffsetX;
   let nextOffsetY = previewDrag.startOffsetY;
   if (previewDrag.maxOffsetX > 0) {
-    const deltaX = event.clientX - previewDrag.startX;
     nextOffsetX = previewDrag.startOffsetX + (deltaX / (previewDrag.panSignX * previewDrag.maxOffsetX));
   }
   if (previewDrag.maxOffsetY > 0) {
-    const deltaY = event.clientY - previewDrag.startY;
     nextOffsetY = previewDrag.startOffsetY + (deltaY / (previewDrag.panSignY * previewDrag.maxOffsetY));
   }
   updateSelectedSegment({
@@ -2306,6 +2322,9 @@ const handleGlobalPointerMove = (event) => {
 
 const handleGlobalPointerUp = () => {
   if (previewDrag) {
+    if (previewCanvas && previewCanvas.hasPointerCapture(previewDrag.pointerId)) {
+      previewCanvas.releasePointerCapture(previewDrag.pointerId);
+    }
     previewDrag = null;
   }
   if (dragState) {
@@ -2374,52 +2393,13 @@ exportWorker.onmessageerror = () => {
 
 const requestGeminiImage = async (_path, payload) => {
   const apiKey = (geminiApiKeyInput && geminiApiKeyInput.value || '').trim();
-  const model = (geminiModelInput && geminiModelInput.value || '').trim() || 'gemini-2.0-flash-preview-image-generation';
-  if (!apiKey) {
-    throw new Error('Gemini API key is required.');
-  }
-
-  const parts = [];
-  if (payload && payload.imageBase64) {
-    parts.push({
-      inline_data: {
-        mime_type: payload.mimeType || 'image/png',
-        data: payload.imageBase64
-      }
-    });
-  }
-  parts.push({ text: payload && payload.prompt ? payload.prompt : '' });
-
-  const endpoint = 'https://generativelanguage.googleapis.com/v1beta/models/' + model + ':generateContent?key=' + encodeURIComponent(apiKey);
-  const response = await fetch(endpoint, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      contents: [{ role: 'user', parts }],
-      generationConfig: {
-        responseModalities: ['TEXT', 'IMAGE']
-      }
-    })
+  return requestGeminiImageViaService({
+    apiKey,
+    model: (geminiModelInput && geminiModelInput.value || '').trim(),
+    prompt: payload && payload.prompt ? payload.prompt : '',
+    imageBase64: payload && payload.imageBase64 ? payload.imageBase64 : undefined,
+    mimeType: payload && payload.mimeType ? payload.mimeType : undefined
   });
-
-  if (!response.ok) {
-    const text = await response.text();
-    throw new Error(text || 'Gemini request failed');
-  }
-
-  const data = await response.json();
-  const partsOut = (data && data.candidates && data.candidates[0] && data.candidates[0].content && data.candidates[0].content.parts) || [];
-  for (const part of partsOut) {
-    const inline = part.inlineData || part.inline_data;
-    if (inline && inline.data) {
-      return {
-        imageBase64: inline.data,
-        mimeType: inline.mimeType || inline.mime_type || 'image/png'
-      };
-    }
-  }
-
-  throw new Error('No image returned from Gemini');
 };
 
 const resolveVideoName = () => {
@@ -2699,7 +2679,7 @@ const runtimeApi = {
   renderVideo
 };
 
-window.__legacyEditorRuntimeApi = runtimeApi;
+window.__editorDomRuntimeApi = runtimeApi;
 
 return runtimeApi;
 }

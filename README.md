@@ -4,6 +4,7 @@ Vite + React Router で構成した静的フロントエンドです。Cloudflar
 
 ## Stack
 
+- Bun
 - Vite
 - React
 - React Router
@@ -12,16 +13,22 @@ Vite + React Router で構成した静的フロントエンドです。Cloudflar
 ## Local Development
 
 ```bash
-npm install
-npm run dev
+bun install
+bun run dev
 ```
 
 ブラウザで `http://localhost:5173` を開きます。
 
+## Typecheck
+
+```bash
+bun run typecheck
+```
+
 ## Build
 
 ```bash
-npm run build
+bun run build
 ```
 
 静的ファイルは `dist/` に出力されます。
@@ -29,7 +36,7 @@ npm run build
 ## Deploy (Cloudflare Pages)
 
 ```bash
-npm run deploy
+bun run deploy
 ```
 
 このスクリプトは `dist/` を `audio-edit` プロジェクトへデプロイします。

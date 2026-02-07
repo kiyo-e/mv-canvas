@@ -9,8 +9,10 @@
         "react-router-dom": "^7.9.5",
       },
       "devDependencies": {
+        "@esbuild/darwin-arm64": "^0.27.0",
         "@types/react": "^19.2.2",
         "@types/react-dom": "^19.2.2",
+        "esbuild": "^0.27.0",
         "typescript": "^5.9.3",
         "vite": "^7.2.0",
         "wrangler": "^4.59.3",

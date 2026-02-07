@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, type ReactNode } from 'react';
-import { initLegacyEditorRuntime } from './legacy-editor-runtime';
+import { initEditorDomRuntime } from './editor-dom-runtime';
 
 export type EditorRuntimeFileList = FileList | File[] | null | undefined;
 
@@ -54,7 +54,7 @@ interface LegacyEditorRuntimeApi {
   renderVideo(): Promise<void>;
 }
 
-interface EditorRuntimeContextValue {
+export interface EditorStoreState {
   setSidebarPanel(panel: string): void;
   ingestAudioFiles(fileList: EditorRuntimeFileList): Promise<File | null>;
   ingestImageFiles(fileList: EditorRuntimeFileList): Promise<File[]>;
@@ -101,7 +101,7 @@ interface EditorRuntimeContextValue {
   hasDraggedFiles(event: { dataTransfer?: DataTransfer | null }): boolean;
 }
 
-const defaultRuntimeContext: EditorRuntimeContextValue = {
+const defaultEditorStoreState: EditorStoreState = {
   setSidebarPanel() {},
   async ingestAudioFiles() {
     return null;
@@ -155,15 +155,15 @@ const defaultRuntimeContext: EditorRuntimeContextValue = {
   }
 };
 
-const EditorRuntimeContext = createContext<EditorRuntimeContextValue>(defaultRuntimeContext);
+const EditorStoreContext = createContext<EditorStoreState>(defaultEditorStoreState);
 
 // Design doc: docs/PRODUCT_CONCEPT.md
-// Related modules: EditorShell, CanvasArea, RightPanel, initLegacyEditorRuntime().
-export function EditorRuntimeProvider({ children }: { children: ReactNode }) {
+// Related modules: EditorShell, CanvasArea, RightPanel, initEditorDomRuntime().
+export function EditorProvider({ children }: { children: ReactNode }) {
   const runtimeRef = useRef<LegacyEditorRuntimeApi | null>(null);
 
   useEffect(() => {
-    runtimeRef.current = (initLegacyEditorRuntime() || null) as LegacyEditorRuntimeApi | null;
+    runtimeRef.current = (initEditorDomRuntime() || null) as LegacyEditorRuntimeApi | null;
   }, []);
 
   const hasDraggedFiles = useCallback((event: { dataTransfer?: DataTransfer | null }) => {
@@ -518,9 +518,9 @@ export function EditorRuntimeProvider({ children }: { children: ReactNode }) {
     ]
   );
 
-  return <EditorRuntimeContext.Provider value={value}>{children}</EditorRuntimeContext.Provider>;
+  return <EditorStoreContext.Provider value={value}>{children}</EditorStoreContext.Provider>;
 }
 
-export function useEditorRuntime() {
-  return useContext(EditorRuntimeContext);
+export function useEditorStore() {
+  return useContext(EditorStoreContext);
 }

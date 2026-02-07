@@ -1,5 +1,5 @@
 import { useRef, type DragEvent, type FormEvent, type PointerEvent as ReactPointerEvent, type WheelEvent as ReactWheelEvent } from 'react';
-import { useEditorRuntime } from '../lib/editor-runtime-context';
+import { useEditorActions } from '../editor/hooks/use-editor-actions';
 
 export function CanvasArea() {
   const {
@@ -19,7 +19,7 @@ export function CanvasArea() {
     handleTimelinePointerDown,
     addTimelineSegment,
     clearTimelineSegments
-  } = useEditorRuntime();
+  } = useEditorActions();
   const waveformRef = useRef<HTMLDivElement | null>(null);
 
   const clearWaveformDropTarget = () => {
